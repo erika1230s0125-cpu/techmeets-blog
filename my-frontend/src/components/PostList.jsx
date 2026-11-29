@@ -1,11 +1,13 @@
-function PostList({posts}) {
+import PostCard from './PostCard'
 
+function PostList({ posts }) {
   return (
     <ul>
       {posts.map(post => (
-        <li key={post.id}><p>{post.title}</p>{post.content}（{post.user.name}）</li>
+        <PostCard key={post.id} post={post} />
       ))}
     </ul>
   )
 }
+
 export default PostList
