@@ -18,4 +18,10 @@ class Post extends Model
     {
         return $this->hasMany(Comment::class);
     }
+
+    // この投稿を作ったユーザー（投稿は1人のユーザーに属する）
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
 }
