@@ -17,6 +17,7 @@ class PostResource extends JsonResource
         return [
             'id'         => $this->id,
             'title'      => $this->title,
+            'category' => $this->category,
             'content'    => $this->content,
             'user'       => [
                 'name' => $this->user->name,   // 投稿者の名前（パスワードやメールアドレスは返さない）

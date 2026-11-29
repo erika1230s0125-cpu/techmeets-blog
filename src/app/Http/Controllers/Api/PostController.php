@@ -32,6 +32,7 @@ class PostController extends Controller
     {
         $validated = $request->validate([
             'title'   => 'required|max:200',
+            'category' => 'required|max:50',
             'content' => 'required',
         ]);
 
