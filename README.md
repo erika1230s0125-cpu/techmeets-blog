@@ -5,6 +5,51 @@ Week 6 では、Docker（Docker Compose）を使って Laravel の開発環境�
 Week 7 では、Laravel の MVC を使って、ブログ・商品管理・イベント予約の3つの機能を作成しました。
 Week 8 では、Laravel Breeze でユーザー認証を追加し、ブログを会員制にして、コメント機能を作成しました。
 Week 9 では、Repository / Service パターンでコントローラーを整理し、タスク管理機能を最初からその設計で追加しました。
+Week 10 では、ブログの投稿を API（JSON）として公開し、React（`my-frontend/`）から一覧の表示と新規投稿ができるようにしました。
+
+---
+
+## ✨ 機能（Week 10）
+
+### 基本課題：投稿 API と React での一覧表示
+
+Laravel の投稿を JSON で返す API を作り、React から axios で呼び出して一覧を表示しました。Laravel（`src/`）と React（`my-frontend/`）は、同じリポジトリに並べて置いています（モノレポ）。
+
+| メソッド | URL | 内容 |
+|---|---|---|
+| GET | `/api/posts` | 投稿の一覧（新しい順・10件ずつ） |
+| GET | `/api/posts/{id}` | 投稿1件（ないときは 404） |
+| POST | `/api/posts` | 投稿の新規作成（タイトル・カテゴリー・本文は必須） |
+
+- コントローラーは `App\Http\Controllers\Api\PostController`。Week 9 の設計どおり、読むだけ（一覧・1件）は `PostRepository`、作成は `PostService` を呼んでいる
+- レスポンスは `PostResource` で形をそろえ、返すのは `id`・`title`・`category`・`content`・`user.name`・`created_at` だけにしている（投稿者のメールアドレスやパスワードは返さない）
+- API にはログイン（認証）がないため、API から作った投稿は Seeder で作るテスト用ユーザー（`test@example.com`）の投稿として保存する
+
+### 練習課題1：新規投稿フォーム
+
+React のフォームからタイトル・カテゴリー・本文を POST で送り、保存できたら一覧を取り直して、再読み込みしなくても新しい投稿が表示されるようにしました。
+
+### 練習課題2：コンポーネントの分割
+
+```
+App（posts の state と、一覧を取ってくる fetchPosts を持つ）
+├── PostForm   … 入力して POST する。保存できたら onCreated() で App に知らせる
+└── PostList   … posts を受け取り、map で並べる
+     └── PostCard × 件数 … 投稿1件（タイトル・カテゴリー・本文・投稿者名）を表示する
+```
+
+**なぜこの単位で分けたのか：** 画面を「入力して送る（PostForm）」「一覧として並べる（PostList）」「投稿1件を見せる（PostCard）」という仕事ごとに分けました。PostCard は同じ形が投稿の数だけ繰り返されるので、1件分を部品にしておけば、将来の投稿詳細ページなどでも使い回せます。また、PostForm と PostList は兄弟のコンポーネントで、直接データをやり取りできません。そこで、一覧のデータ（`posts`）と取得する関数（`fetchPosts`）は共通の親である App に置き、PostList には props でデータを、PostForm には props で関数を渡しました。こうすることで、フォームで保存したときに App が一覧を取り直し、その結果が PostList に自動で反映されます。
+
+
+### CORS（オリジン間リソース共有）
+
+React の開発サーバー（`http://localhost:5173`）と Laravel（`http://localhost`）は、ポートが違うので「別のオリジン」です。ブラウザは、ログイン中のユーザーのデータを別のサイトに読まれないように、相手のサーバーが許可していない別オリジンのレスポンスを JavaScript に渡しません（curl や Postman ではこの制限はありません）。そこで `src/config/cors.php` の `allowed_origins` に `http://localhost:5173` だけを追加して、React からの読み取りを許可しました。`*`（すべて許可）にはしていません。
+
+### 工夫したこと
+
+- **カテゴリーも送るようにした**：posts テーブルの `category` は必須（NULL を許さない）なので、教材のタイトル・本文だけでは保存できない。API のバリデーション・`PostResource`・フォームの3か所にカテゴリーを追加した
+- **Seeder を何回実行しても大丈夫にした**：テスト用ユーザーは `User::firstOrCreate()` で作るので、`db:seed` を2回実行してもメールアドレスの重複エラーにならない
+- **存在しない投稿は 404**：`PostRepository::findById()` で `findOrFail()` を使っている
 
 ---
 
@@ -290,6 +335,7 @@ users 1 ──── * tasks
 | 認証 | Laravel Breeze（Blade） |
 | 言語 | PHP 8.2（PHP-FPM） |
 | フロントエンド | Tailwind CSS / Vite（Breeze の画面で使用） |
+| フロントエンド（`my-frontend/`） | React 19 / Vite / axios |
 | Web サーバー | Nginx |
 | データベース | MySQL 8.0 / phpMyAdmin |
 | 環境 | Docker / Docker Compose |
@@ -320,6 +366,7 @@ laravel-docker-app/
 │       └── Dockerfile      # PHP（app コンテナ）のイメージ設定
 ├── docs/
 │   └── images/             # README 用のスクリーンショット
+├── my-frontend/            # React プロジェクト（Week 10）
 ├── src/                    # Laravel プロジェクト
 ├── docker-compose.yml      # コンテナの構成
 ├── .env.example            # Docker 用の環境変数のサンプル
@@ -412,6 +459,14 @@ docker compose exec app chmod -R 775 storage bootstrap/cache
 docker compose exec app php artisan migrate
 ```
 
+### 7-2. テスト用ユーザーを作る
+
+API（`POST /api/posts`）から作った投稿は、このユーザーの投稿として保存されます。このユーザーがいないと、API からの投稿は保存できません。何回実行しても、ユーザーが重複することはありません。
+
+```bash
+docker compose exec app php artisan db:seed
+```
+
 ### 8. イベントのデータを登録する
 
 イベントの登録画面はないため、http://localhost:8080（phpMyAdmin）で `laravel` データベースを選び、「SQL」タブで次の SQL を実行します。
@@ -437,6 +492,19 @@ INSERT INTO events (title, description, location, starts_at, created_at, updated
 | http://localhost/reservations | 予約一覧が表示される |
 | http://localhost/tasks | ログインすると、自分のタスク一覧が表示される（未ログインならログイン画面へ移動） |
 | http://localhost:8080 | phpMyAdmin で `laravel` データベースのテーブルが見える |
+| http://localhost/api/posts | 投稿の一覧が JSON で表示される |
+
+### 10. React（`my-frontend/`）を起動する（ホストPCで実行）
+
+Laravel のコンテナを起動したまま、別のターミナルで実行します。
+
+```bash
+cd my-frontend
+npm install      # 初回だけ
+npm run dev
+```
+
+http://localhost:5173 を開くと、投稿フォームと投稿一覧が表示されます。フォームから投稿すると、再読み込みしなくても一覧の一番上に表示されます。`npm run dev` を実行したターミナルは閉じずに開いたままにします（閉じると React の画面が表示されなくなります）。
 
 ### 作業を終えるとき
 
@@ -473,3 +541,6 @@ docker compose down
 | `Permission denied` | 手順6の `chown` と `chmod` をもう一度実行する |
 | `Vite manifest not found` | 手順4-2の `npm install` と `npm run build` を、ホストPCの `src/` で実行する |
 | `419 Page Expired` | ページを再読み込みしてから、もう一度送信する（CSRF トークンの期限切れ） |
+| ブラウザのコンソールに `blocked by CORS policy` | `src/config/cors.php` の `allowed_origins` に `http://localhost:5173` があるか確認し、`docker compose exec app php artisan config:clear` を実行する |
+| `localhost:5173` で `ERR_CONNECTION_REFUSED` | React の開発サーバーが止まっている。`my-frontend/` で `npm run dev` を実行する |
+| `npm run dev` が `Found another Vite dev process` で止まる | PC の再起動などで Vite が止まったのに、起動中の記録が残っている。`my-frontend/node_modules/.vite/lock/` の中のファイルを消してから、もう一度 `npm run dev` を実行する |
