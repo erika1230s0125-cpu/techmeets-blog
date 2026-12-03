@@ -10,6 +10,12 @@
         <p>カテゴリー：{{ $post->category }}</p>
         <small>投稿日：{{ $post->created_at->format('Y年m月d日 H:i') }}</small>
 
+        @if ($post->image_path)
+            <div>
+        <img src="{{ Storage::disk('s3')->temporaryUrl($post->image_path, now()->addMinutes(10)) }}" alt="{{ $post->title }}" style="max-width: 400px;">
+            </div>
+        @endif
+
         <div>
             {!! nl2br(e($post->content)) !!}
         </div>
