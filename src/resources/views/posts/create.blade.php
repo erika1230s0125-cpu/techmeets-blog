@@ -7,7 +7,7 @@
 
     <a href="{{ route('posts.index') }}">← 一覧に戻る</a>
 
-    <form method="POST" action="{{ route('posts.store') }}">
+    <form method="POST" action="{{ route('posts.store') }}" enctype="multipart/form-data">
         @csrf
 
         <div>
@@ -30,6 +30,14 @@
             <label for="content">本文</label><br>
             <textarea id="content" name="content" rows="10" cols="60">{{ old('content') }}</textarea>
             @error('content')
+                <p style="color: red;">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <div>
+            <label for="image">画像</label><br>
+            <input type="file" id="image" name="image">
+            @error('image')
                 <p style="color: red;">{{ $message }}</p>
             @enderror
         </div>

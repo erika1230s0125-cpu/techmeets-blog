@@ -6,6 +6,94 @@ Week 7 では、Laravel の MVC を使って、ブログ・商品管理・イベ
 Week 8 では、Laravel Breeze でユーザー認証を追加し、ブログを会員制にして、コメント機能を作成しました。
 Week 9 では、Repository / Service パターンでコントローラーを整理し、タスク管理機能を最初からその設計で追加しました。
 Week 10 では、ブログの投稿を API（JSON）として公開し、React（`my-frontend/`）から一覧の表示と新規投稿ができるようにしました。
+Week 11 では、このアプリを AWS（EC2・RDS・S3）にデプロイし、インターネットからアクセスできる本番環境を作りました。投稿には画像を付けられるようにし、画像は S3 に保存しています。
+
+🌐 本番環境：http://13.236.170.164
+
+---
+
+## ✨ 機能（Week 11）
+
+### 基本課題：Laravel アプリを AWS にデプロイ
+
+Week 6 から使っている Docker Compose の構成を、そのまま AWS の EC2 で動かしました。データベースだけは、EC2 の中の MySQL コンテナではなく、AWS が管理する RDS を使っています。公開しているのは Laravel の画面（Blade）だけで、Week 10 の React（`my-frontend/`）は本番には出していません。
+
+```
+ブラウザ
+   │ http（80番）
+   ▼
+EC2（Ubuntu・t3.micro・Elastic IP 13.236.170.164）
+   ├── nginx コンテナ（80番で受け付ける）
+   └── app コンテナ（PHP-FPM / Laravel）
+          │ 3306番（同じネットワークの中だけ）        │ https（アクセスキーで認証）
+          ▼                                         ▼
+   RDS（MySQL 8.4・db.t3.micro）            S3（投稿の画像）
+```
+
+| サービス | 使い方 |
+|---|---|
+| EC2 | Laravel を動かすサーバー。Docker と Docker Compose を入れ、`nginx` と `app` の2つのコンテナを動かす |
+| Elastic IP | EC2 の IP アドレスを固定する。EC2 を停止・開始しても `13.236.170.164` のまま変わらない（Week 13 でドメインを設定するときに使う） |
+| RDS | 本番のデータベース（MySQL 8.4）。バックアップなどを AWS が管理してくれる。インターネットからは直接つながらない |
+| S3 | 投稿に付けた画像の保存先 |
+| AWS Budgets | 予算アラート（ゼロ支出予算）。費用が発生しそうなときにメールで知らせてくれる |
+
+- リージョンはシドニー（`ap-southeast-2`）。無料プランのアカウントでは東京リージョンが使えないため、講師の指示でシドニーにした
+- 本番の `docker-compose.yml` は、ローカル用から `db`・`phpmyadmin` サービスと、`app` の `depends_on: - db` を外したもの（EC2 の上でだけ変更し、リポジトリにはローカル用を置いている）
+- 本番の `src/.env` は `APP_ENV=production`・`APP_DEBUG=false`。`true` のままだと、エラーが起きたときにコードや設定の中身が誰にでも見えてしまう
+
+### 練習課題1：S3 に画像をアップロードする
+
+投稿の作成画面（`/posts/create`）で画像を選べるようにし、選んだ画像を S3 に保存して、投稿の詳細ページ（`/posts/{id}`）に表示しました。
+
+- 画像は `Storage::disk('s3')->put('images', ...)` で S3 に保存し、返ってきたパス（例：`images/xxxx.jpg`）を posts テーブルの `image_path` に保存する
+- 画像は任意（`nullable|image|max:2048`）。画像以外のファイルや 2MB を超えるファイルはバリデーションで止める
+- フォームに `enctype="multipart/form-data"` を付けた（付けないとファイルが送られない）
+- S3 を操作するアクセスキーは、このバケットだけを操作できる IAM ユーザー（`myapp-s3-user`）で発行した。ポリシー（`myapp-uploads-access`）で許可しているのは、バケット `techmeets-blog-uploads-2026` の一覧（`s3:ListBucket`）と、中のファイルの取得・保存・削除（`s3:GetObject`・`s3:PutObject`・`s3:DeleteObject`）だけ。`AmazonS3FullAccess` は使っていない
+- アクセスキーは `src/.env` にだけ書き、Git には含めていない
+
+**画像の表示に `url()` ではなく `temporaryUrl()` を使った理由：** バケットは「パブリックアクセスをブロック」のままにしています。この状態で `Storage::disk('s3')->url()` の URL を `<img>` に入れると、誰でも見られる URL ではないので 403 エラーになり、画像が表示されません。表示するためにバケットを公開すると、URL を知っている人なら誰でもすべての画像を見られるようになります。そこで `temporaryUrl($post->image_path, now()->addMinutes(10))` を使い、アクセスキーの署名が付いた「10分間だけ使える URL」を画面を開くたびに作るようにしました。バケットは非公開のまま、画面を開いた人にだけ画像を見せられます。
+
+### 練習課題2：セキュリティグループの設計
+
+セキュリティグループは AWS のファイアウォールです。「最小権限の原則」に従い、必要なポートを、必要な相手にだけ開けています。許可していない通信は、すべて遮断されます。
+
+#### EC2（`launch-wizard-2`）のインバウンドルール
+
+| タイプ | ポート | ソース | 理由 |
+|---|---|---|---|
+| SSH | 22 | 自分の IP アドレス/32 | サーバーにログインして操作するのは自分だけなので、自分の IP からだけ許可する。`0.0.0.0/0`（全世界）にすると、世界中からパスワードや鍵を総当たりで試す攻撃（ブルートフォース攻撃）の的になる。`/32` は「この IP アドレス1つだけ」という意味 |
+| HTTP | 80 | 0.0.0.0/0 | ブログは誰でも見られる公開サイトで、見に来る人の IP アドレスは前もってわからない。そのため全世界から許可する。80番の先にいるのは nginx だけで、データベースやサーバーの操作にはつながらない |
+| HTTPS | 443 | 0.0.0.0/0 | Week 13 で独自ドメインを設定して HTTPS 化するときに使う。HTTP と同じく、誰でも見られる必要があるので全世界から許可する |
+
+#### RDS（`rds-ec2-1`）のインバウンドルール
+
+| タイプ | ポート | ソース | 理由 |
+|---|---|---|---|
+| MySQL/Aurora | 3306 | EC2 のセキュリティグループ（`ec2-rds-1`） | データベースに接続するのは EC2 の Laravel だけなので、EC2 からだけ許可する。IP アドレスではなくセキュリティグループで指定しているので、「このセキュリティグループが付いたサーバーからだけ」という意味になり、IP が変わっても設定を直さなくてよい。RDS の「パブリックアクセス」も「いいえ」にしているので、インターネットからは DB に直接つながらない |
+
+RDS を作るときに「EC2 コンピューティングリソースに接続」を選んだので、EC2 側の `ec2-rds-1` と RDS 側の `rds-ec2-1` の2つのセキュリティグループが自動で作られました。
+
+#### アウトバウンドルール（EC2 から外への通信）
+
+| 送信先 | 理由 |
+|---|---|
+| すべて（0.0.0.0/0） | `apt`・`git clone`・`composer install`・Docker イメージのダウンロード・S3 への画像の保存など、EC2 から外へ取りに行く通信が必要なため。外から入ってくる通信はインバウンドルールで止めているので、出ていく通信は既定の「すべて許可」のままにしている |
+| 3306 → RDS（`rds-ec2-1`） | Laravel から RDS に接続するため（`ec2-rds-1` に自動で作られたルール） |
+
+#### あえて開けていないポート
+
+| ポート | 開けていない理由 |
+|---|---|
+| 3306（EC2 側） | 本番では EC2 の中で MySQL を動かしていない。データベースは RDS にあり、EC2 からの通信だけを許可している |
+| 8080（phpMyAdmin） | ブラウザからデータベースを操作できてしまう管理ツールなので、本番には置いていない（`docker-compose.yml` から外した） |
+| 9000（PHP-FPM） | nginx から app コンテナへの通信は Docker のネットワークの中だけで行うので、外に開ける必要がない |
+
+### 工夫したこと
+
+- **費用を抑える**：EC2・RDS は使う日だけ起動し、作業が終わったら「停止」している（「終了」は削除なので押さない）。RDS は止めても7日で自動起動するので、使わない週は止め直す
+- **パスワードやキーを外に出さない**：RDS のパスワードと S3 のアクセスキーは `src/.env` にだけ書く。`.env` は `.gitignore` に入っていて Git には含まれない
+- **アップロードの上限を合わせた**：nginx（`client_max_body_size 10M`）と PHP（`upload_max_filesize=10M`）の上限を広げ、Laravel のバリデーション（2MB）で止めるようにした。nginx の既定は 1MB なので、そのままだと 1MB を超える画像で `413` エラーになる
 
 ---
 
@@ -260,6 +348,7 @@ Laravel 標準のテーブルです（主なカラムのみ）。
 | `title` | VARCHAR(200) | ✕ | タイトル |
 | `content` | TEXT | ✕ | 本文 |
 | `category` | VARCHAR(50) | ✕ | カテゴリー |
+| `image_path` | VARCHAR(255) | ○ | S3 に保存した画像のパス（例：`images/xxxx.jpg`。画像なしの投稿は NULL）※Week 11 で追加 |
 
 ### comments（コメント）※Week 8 で追加
 
@@ -337,8 +426,10 @@ users 1 ──── * tasks
 | フロントエンド | Tailwind CSS / Vite（Breeze の画面で使用） |
 | フロントエンド（`my-frontend/`） | React 19 / Vite / axios |
 | Web サーバー | Nginx |
-| データベース | MySQL 8.0 / phpMyAdmin |
+| データベース | MySQL 8.0 / phpMyAdmin（ローカル）、Amazon RDS for MySQL 8.4（本番） |
+| ファイル保存 | Amazon S3（`league/flysystem-aws-s3-v3`） |
 | 環境 | Docker / Docker Compose |
+| 本番環境 | AWS（EC2 / Elastic IP / RDS / S3 / IAM / AWS Budgets）、Ubuntu Server LTS |
 
 ---
 
@@ -514,6 +605,113 @@ docker compose down
 
 データベースのデータは `db-data` ボリュームに保存されるため、コンテナを削除しても消えません。
 
+### S3 を使う（画像のアップロード）
+
+画像のアップロードはローカルでも S3 に保存します。`src/.env` に次の行を書きます（キーの値は IAM で発行したもの。Git には含めない）。
+
+```env
+FILESYSTEM_DISK=s3
+AWS_ACCESS_KEY_ID=（IAM ユーザーのアクセスキー）
+AWS_SECRET_ACCESS_KEY=（IAM ユーザーのシークレットアクセスキー）
+AWS_DEFAULT_REGION=ap-southeast-2
+AWS_BUCKET=techmeets-blog-uploads-2026
+```
+
+`AWS_DEFAULT_REGION` はリージョン（`ap-southeast-2`）を書きます。EC2 の画面に出る `ap-southeast-2b` などはアベイラビリティーゾーンなので、最後のアルファベットは付けません。
+
+---
+
+## ☁️ AWS へのデプロイ手順（本番）
+
+### 1. AWS 側の準備（AWS マネジメントコンソール）
+
+リージョンはすべてシドニー（`ap-southeast-2`）にそろえます。
+
+1. 無料プラン（Free plan）の AWS アカウントを作り、AWS Budgets で「ゼロ支出予算」の予算アラートを設定する
+2. EC2 インスタンスを作る（Ubuntu Server LTS・無料利用枠の対象のインスタンスタイプ・新しいキーペア `.pem`）
+3. Elastic IP を割り当て、EC2 インスタンスに関連付ける
+4. セキュリティグループのインバウンドルールを、SSH（22）は「マイIP」、HTTP（80）・HTTPS（443）は `0.0.0.0/0` にする（理由は「練習課題2：セキュリティグループの設計」）
+5. RDS を作る（フル設定・MySQL 8.4・「無料利用枠」テンプレート・「EC2 コンピューティングリソースに接続」で作った EC2 を選ぶ・追加設定の「最初のデータベース名」に `laravel`）
+6. S3 バケットを作り（パブリックアクセスはブロックのまま）、そのバケットだけを操作できる IAM ユーザーとアクセスキーを作る
+
+### 2. EC2 に SSH でログインする（ホストPC の Git Bash）
+
+```bash
+chmod 400 ~/.ssh/my-key.pem
+ssh -i ~/.ssh/my-key.pem ubuntu@13.236.170.164
+```
+
+`.pem`（秘密鍵）はリポジトリの中に置かず、`~/.ssh/` に置いています。
+
+### 3. Docker と Docker Compose を入れる（EC2）
+
+Docker の公式リポジトリを追加して、`docker-ce`・`docker-compose-plugin` などをインストールします。`sudo usermod -aG docker ubuntu` のあと、一度ログアウトしてログインし直すと、`sudo` なしで `docker` が使えます。
+
+```bash
+docker --version
+docker compose version
+```
+
+### 4. リポジトリを clone して、本番用に設定する（EC2）
+
+```bash
+git clone https://github.com/erika1230s0125-cpu/techmeets-blog.git
+cd techmeets-blog
+cp .env.example .env
+cp src/.env.example src/.env
+nano docker-compose.yml   # db・phpmyadmin サービスと、app の depends_on: - db を消す
+nano src/.env             # 下の表のとおりに書き換える
+```
+
+| `src/.env` の項目 | 本番の値 |
+|---|---|
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `APP_URL` | `http://13.236.170.164` |
+| `DB_CONNECTION` | `mysql` |
+| `DB_HOST` | RDS のエンドポイント（`…ap-southeast-2.rds.amazonaws.com`） |
+| `DB_PORT` / `DB_DATABASE` | `3306` / `laravel` |
+| `DB_USERNAME` / `DB_PASSWORD` | RDS のマスターユーザー名・パスワード |
+| `FILESYSTEM_DISK` と `AWS_` の5行 | 「S3 を使う（画像のアップロード）」と同じ |
+
+`src/.env.example` では `DB_HOST` から `DB_PASSWORD` までの行の先頭に `# ` が付いています。`# ` を消さないと値が読まれません。
+
+### 5. コンテナを起動して、Laravel を準備する（EC2）
+
+```bash
+docker compose up -d
+docker compose exec app composer install
+docker compose exec app chown -R www-data:www-data storage bootstrap/cache
+docker compose exec app chmod -R 775 storage bootstrap/cache
+docker run --rm -v "$(pwd)/src:/app" -w /app node:lts sh -c "npm ci && npm run build"
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate   # 本番なので確認が出る。yes を選ぶ
+docker compose ps
+```
+
+ブラウザで http://13.236.170.164 を開き、ログイン画面・ユーザー登録・投稿ができることを確認します。
+
+### 6. コードを更新したとき（EC2）
+
+```bash
+cd ~/techmeets-blog
+git pull
+docker compose exec app composer install                                      # composer.json が変わったとき
+docker compose exec app php artisan migrate                                   # マイグレーションを追加したとき
+docker run --rm -v "$(pwd)/src:/app" -w /app node:lts sh -c "npm ci && npm run build"   # 画面の CSS/JS が変わったとき
+```
+
+EC2 の `docker-compose.yml` は本番用に書き換えたままにしておき、EC2 からはコミットしません。
+
+### 7. 使わないときは止める（AWS マネジメントコンソール）
+
+| サービス | 止め方 | 再開のしかた |
+|---|---|---|
+| EC2 | 「インスタンスの状態」→「インスタンスを停止」（「終了」は削除なので押さない） | 「インスタンスを開始」→ SSH でログインし、`techmeets-blog` で `docker compose up -d` |
+| RDS | 「アクション」→「一時的に停止」（7日たつと自動で起動するので、止め直す） | 「アクション」→「開始」（数分かかる） |
+
+止めている間も、ディスク（EBS・RDS のストレージ）と Elastic IP の分の料金はかかります。EC2・RDS・Elastic IP は Week 17 まで削除しません。
+
 ---
 
 ## 🧰 よく使うコマンド
@@ -543,4 +741,10 @@ docker compose down
 | `419 Page Expired` | ページを再読み込みしてから、もう一度送信する（CSRF トークンの期限切れ） |
 | ブラウザのコンソールに `blocked by CORS policy` | `src/config/cors.php` の `allowed_origins` に `http://localhost:5173` があるか確認し、`docker compose exec app php artisan config:clear` を実行する |
 | `localhost:5173` で `ERR_CONNECTION_REFUSED` | React の開発サーバーが止まっている。`my-frontend/` で `npm run dev` を実行する |
+| （本番）SSH が `Connection timed out` | 自分の IP アドレスが変わった（Wi-Fi が変わった、ルーターを再起動したなど）。セキュリティグループの SSH の行のソースを「マイIP」で選び直す |
+| （本番）SSH が `Permission denied (publickey)` | `-i` のあとの鍵ファイルの場所が違う。`ssh -i ~/.ssh/my-key.pem ...` のように、鍵がある場所を書く |
+| （本番）ブラウザで `http://13.236.170.164` が「応答に時間がかかりすぎました」 | セキュリティグループに HTTP（80）のインバウンドルールがない。`0.0.0.0/0` で追加する |
+| （本番）`migrate` が `Unknown database 'laravel'` | RDS を作るときに「最初のデータベース名」を入れ忘れた |
+| （本番）S3 の画像が表示されない（403） | 非公開のバケットでは `url()` の URL は開けない。`temporaryUrl()` を使う |
+| （本番）S3 に保存するとエラーになる | `AWS_DEFAULT_REGION` が `ap-southeast-2` になっているか（`2b` などが付いていないか）、`AWS_BUCKET` がバケット名と同じか確認する |
 | `npm run dev` が `Found another Vite dev process` で止まる | PC の再起動などで Vite が止まったのに、起動中の記録が残っている。`my-frontend/node_modules/.vite/lock/` の中のファイルを消してから、もう一度 `npm run dev` を実行する |

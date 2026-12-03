@@ -11,6 +11,7 @@ class Post extends Model
         'content',
         'category',
         'user_id',
+        'image_path',
     ];
 
     // この投稿に付いたコメント（投稿はたくさんのコメントを持つ）
