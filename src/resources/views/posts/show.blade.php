@@ -12,7 +12,7 @@
 
         @if ($post->image_path)
             <div>
-        <img src="{{ Storage::disk('s3')->temporaryUrl($post->image_path, now()->addMinutes(10)) }}" alt="{{ $post->title }}" style="max-width: 400px;">
+            <img src="{{ Storage::disk('s3')->temporaryUrl($post->image_path, now()->addMinutes(10)) }}" alt="{{ $post->title }}" style="max-width: 400px;">
             </div>
         @endif
 
