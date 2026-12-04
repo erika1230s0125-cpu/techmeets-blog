@@ -8,6 +8,7 @@ use App\Http\Controllers\EventController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\SupportController;
 
 Route::resource('products', ProductController::class);
 Route::resource('reservations', ReservationController::class)->only(['index', 'store', 'destroy']);
@@ -28,6 +29,8 @@ Route::middleware('auth')->group(function () {
     Route::resource('posts', PostController::class)->except(['index', 'show']);
     Route::post('/posts/{post}/comments', [CommentController::class, 'store'])->name('comments.store');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+    Route::post('/posts/{post}/support', [SupportController::class, 'create'])->name('supports.create');
+    Route::get('/supports/success', [SupportController::class, 'success'])->name('supports.success');
     Route::resource('tasks', TaskController::class);
     Route::patch('/tasks/{task}/toggle', [TaskController::class, 'toggle'])->name('tasks.toggle');
 });

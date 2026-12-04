@@ -65,4 +65,12 @@
 @else
     <p><a href="{{ route('login') }}">ログイン</a>するとコメントできます</p>
 @endauth
+
+@auth
+    <form method="POST" action="{{ route('supports.create', $post) }}">
+        @csrf
+        <button type="submit">この記事の書き手を応援する</button>
+    </form>
+@endauth
+
 @endsection
