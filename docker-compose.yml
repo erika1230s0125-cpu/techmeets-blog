@@ -50,6 +50,15 @@ services:
       - db
     networks:
       - app-network
+ 
+  # Mailpit（開発用のメール受信ツール）
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"   # 受け取ったメールを確認する画面
+    networks:
+      - app-network
+    # メールを受け取るポート（1025番）は、同じネットワークの app コンテナから使うだけなので ports に書かなくてよい
 
 # 永続化ボリューム（コンテナを削除してもDBのデータを残す）
 volumes:
