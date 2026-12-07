@@ -8,7 +8,40 @@ Week 9 では、Repository / Service パターンでコントローラーを整�
 Week 10 では、ブログの投稿を API（JSON）として公開し、React（`my-frontend/`）から一覧の表示と新規投稿ができるようにしました。
 Week 11 では、このアプリを AWS（EC2・RDS・S3）にデプロイし、インターネットからアクセスできる本番環境を作りました。投稿には画像を付けられるようにし、画像は S3 に保存しています。
 
-🌐 本番環境：http://13.236.170.164
+🌐 本番環境：https://et-blog.com
+
+---
+
+## ✨ 機能（Week 13）
+
+### 基本課題：独自ドメインと HTTPS で公開
+
+公開 URL：https://et-blog.com
+
+ブラウザ → EC2 の Nginx（80 / 443）→ Docker の nginx（127.0.0.1:8000）→ app（Laravel）
+
+### 練習課題1：コマンドで動作確認
+
+#### `dig et-blog.com +short`
+
+`13.236.170.164` が返ってきた。これは EC2のElastic IP で、DNSが正しく設定されていることがわかる。
+
+#### `curl -I https://et-blog.com`
+
+- `200 OK`：HTTPSでページを正しく返せている
+- `Server`：返事を返したのはEC2のNginx
+- `Content-Type`：返ってきた中身はHTML
+
+#### `sudo certbot certificates`
+
+有効期限は 2027年3月7日。対象のドメインは et-blog.com  と www.et-blog.com。
+自動更新は `certbot.timer` が1日2回、期限を確認している。
+`systemctl status certbot.timer` でタイマーが 作動していること、`sudo certbot renew --dry-run` で更新のテストが成功していることを確認した。　
+
+### 練習課題2：www なしに統一
+
+`https://www.et-blog.com` にアクセスすると、https://et-blog.com に転送された。
+そのために、Nginx に www.et-blog.com 専用の server ブロックを追加し、et-blog.comへ転送されるようにした。
 
 ---
 
