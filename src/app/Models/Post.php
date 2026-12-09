@@ -27,4 +27,10 @@ class Post extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    // この投稿に付いたいいね（投稿はたくさんのいいねを持つ）
+    public function likes()
+    {
+        return $this->hasMany(Like::class);
+    }
 }
