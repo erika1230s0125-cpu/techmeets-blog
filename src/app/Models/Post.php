@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Post extends Model
 {
+    use HasFactory;
     protected $fillable = [
         'title',
         'content',
@@ -24,5 +26,11 @@ class Post extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    // この投稿に付いたいいね（投稿はたくさんのいいねを持つ）
+    public function likes()
+    {
+        return $this->hasMany(Like::class);
     }
 }

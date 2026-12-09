@@ -19,6 +19,15 @@
         <div>
             {!! nl2br(e($post->content)) !!}
         </div>
+
+    <p>{{ $post->likes()->count() }} likes</p>
+
+    @auth
+        <form method="POST" action="{{ route('likes.toggle', $post) }}">
+            @csrf
+            <button type="submit">いいね</button>
+        </form>
+    @endauth
     </article>
 
     @if(auth()->id() === $post->user_id)
