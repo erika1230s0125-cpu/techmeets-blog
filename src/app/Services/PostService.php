@@ -11,7 +11,8 @@ class PostService
 {
     public function __construct(
         private PostRepository $postRepository
-    ) {}
+    ) {
+    }
 
     public function createPost(array $data)
     {
@@ -40,7 +41,7 @@ class PostService
     {
         return DB::transaction(function () use ($post) {
             $this->postRepository->delete($post);
-            
+
             Log::info('Post deleted', ['post_id' => $post->id]);
         });
     }

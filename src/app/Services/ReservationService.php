@@ -11,7 +11,8 @@ class ReservationService
 {
     public function __construct(
         private ReservationRepository $reservationRepository
-    ) {}
+    ) {
+    }
 
     public function createReservation(array $data)
     {

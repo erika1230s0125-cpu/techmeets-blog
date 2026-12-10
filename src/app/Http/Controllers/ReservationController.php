@@ -2,18 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Reservation;
-use App\Services\ReservationService;
-use App\Repositories\ReservationRepository;
 use App\Http\Requests\ReservationRequest;
+use App\Models\Reservation;
+use App\Repositories\ReservationRepository;
+use App\Services\ReservationService;
 
 class ReservationController extends Controller
 {
-
     public function __construct(
         private ReservationService $reservationService,
         private ReservationRepository $reservationRepository
-    ) {}
+    ) {
+    }
 
     /**
      * Display a listing of the resource.

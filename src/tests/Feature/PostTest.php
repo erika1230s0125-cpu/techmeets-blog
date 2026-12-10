@@ -129,7 +129,7 @@ class PostTest extends TestCase
         ]);
     }
 
-        // タイトルが空ならエラー
+    // タイトルが空ならエラー
     public function test_title_is_required(): void
     {
         $user = User::factory()->create();

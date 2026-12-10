@@ -17,7 +17,7 @@ class TaskTest extends TestCase
         Task::factory()->count(3)->create();
 
         $user = User::factory()->create();
-        
+
         $response = $this->actingAs($user)->get('/tasks');
 
         $response->assertStatus(200);
@@ -143,7 +143,7 @@ class TaskTest extends TestCase
         ]);
     }
 
-        // タイトルが空ならエラー
+    // タイトルが空ならエラー
     public function test_title_is_required(): void
     {
         $user = User::factory()->create();

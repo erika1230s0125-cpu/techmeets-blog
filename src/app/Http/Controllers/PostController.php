@@ -3,19 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
-use App\Services\PostService;
 use App\Repositories\PostRepository;
+use App\Services\PostService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 class PostController extends Controller
 {
-
     public function __construct(
         private PostService $postService,
         private PostRepository $postRepository
-    ) {}
+    ) {
+    }
 
     /**
      * Display a listing of the resource.

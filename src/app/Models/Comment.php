@@ -12,7 +12,7 @@ class Comment extends Model
         'post_id',
     ];
 
- // コメントを書いたユーザー（コメントは1人のユーザーに属する）
+    // コメントを書いたユーザー（コメントは1人のユーザーに属する）
     public function user()
     {
         return $this->belongsTo(User::class);
