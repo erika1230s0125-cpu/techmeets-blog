@@ -26,9 +26,9 @@ class ReservationService
         });
     }
 
-    public function deleteReservation(Reservation $reservation)
+    public function deleteReservation(Reservation $reservation): void
     {
-        return DB::transaction(function () use ($reservation) {
+        DB::transaction(function () use ($reservation) {
             $this->reservationRepository->delete($reservation);
 
             Log::info('Reservation deleted', ['reservation_id' => $reservation->id]);

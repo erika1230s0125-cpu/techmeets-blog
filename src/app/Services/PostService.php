@@ -37,9 +37,9 @@ class PostService
         });
     }
 
-    public function deletePost(Post $post)
+    public function deletePost(Post $post): void
     {
-        return DB::transaction(function () use ($post) {
+        DB::transaction(function () use ($post) {
             $this->postRepository->delete($post);
 
             Log::info('Post deleted', ['post_id' => $post->id]);

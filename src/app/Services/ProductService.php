@@ -37,9 +37,9 @@ class ProductService
         });
     }
 
-    public function deleteProduct(Product $product)
+    public function deleteProduct(Product $product): void
     {
-        return DB::transaction(function () use ($product) {
+        DB::transaction(function () use ($product) {
             $this->productRepository->delete($product);
 
             Log::info('Product deleted', ['product_id' => $product->id]);

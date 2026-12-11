@@ -37,9 +37,9 @@ class TaskService
         });
     }
 
-    public function deleteTask(Task $task)
+    public function deleteTask(Task $task): void
     {
-        return DB::transaction(function () use ($task) {
+        DB::transaction(function () use ($task) {
             $this->taskRepository->delete($task);
 
             Log::info('Task deleted', ['task_id' => $task->id]);
