@@ -11,7 +11,8 @@ class ProductService
 {
     public function __construct(
         private ProductRepository $productRepository
-    ) {}
+    ) {
+    }
 
     public function createProduct(array $data)
     {
@@ -36,11 +37,11 @@ class ProductService
         });
     }
 
-    public function deleteProduct(Product $product)
+    public function deleteProduct(Product $product): void
     {
-        return DB::transaction(function () use ($product) {
+        DB::transaction(function () use ($product) {
             $this->productRepository->delete($product);
-            
+
             Log::info('Product deleted', ['product_id' => $product->id]);
         });
     }

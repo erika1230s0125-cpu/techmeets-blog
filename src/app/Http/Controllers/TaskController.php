@@ -2,19 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Task;
-use App\Services\TaskService;
-use App\Repositories\TaskRepository;
 use App\Http\Requests\TaskRequest;
+use App\Models\Task;
+use App\Repositories\TaskRepository;
+use App\Services\TaskService;
 use Illuminate\Support\Facades\Gate;
 
 class TaskController extends Controller
 {
-
     public function __construct(
         private TaskService $taskService,
         private TaskRepository $taskRepository
-    ) {}
+    ) {
+    }
 
     /**
      * Display a listing of the resource.
@@ -77,7 +77,7 @@ class TaskController extends Controller
         Gate::authorize('update', $task);
 
         $validated = $request->validated();
-        
+
         $task = $this->taskService->updateTask($task, $validated);
 
         return redirect()->route('tasks.show', $task)

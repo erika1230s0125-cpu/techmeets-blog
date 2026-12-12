@@ -2,18 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
-use App\Services\ProductService;
-use App\Repositories\ProductRepository;
 use App\Http\Requests\ProductRequest;
+use App\Models\Product;
+use App\Repositories\ProductRepository;
+use App\Services\ProductService;
 
 class ProductController extends Controller
 {
-
     public function __construct(
         private ProductService $productService,
         private ProductRepository $productRepository
-    ) {}
+    ) {
+    }
 
     /**
      * Display a listing of the resource.
@@ -21,7 +21,7 @@ class ProductController extends Controller
     public function index()
     {
         $products = $this->productRepository->getAll();
-        
+
         return view('products.index', compact('products'));
     }
 
@@ -74,7 +74,7 @@ class ProductController extends Controller
         return redirect()->route('products.show', $product)
             ->with('success', '商品を更新しました');
     }
-    
+
     /**
      * Remove the specified resource from storage.
      */

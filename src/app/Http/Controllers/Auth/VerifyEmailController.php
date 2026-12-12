@@ -19,6 +19,7 @@ class VerifyEmailController extends Controller
         }
 
         if ($request->user()->markEmailAsVerified()) {
+            // @phpstan-ignore argument.type (メール認証は使っていないため、User は MustVerifyEmail を実装していない)
             event(new Verified($request->user()));
         }
 
