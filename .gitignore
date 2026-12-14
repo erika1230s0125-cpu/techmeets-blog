@@ -1,2 +1,4 @@
 .env
 desktop.ini
+fluentd/log/
+.env.production
