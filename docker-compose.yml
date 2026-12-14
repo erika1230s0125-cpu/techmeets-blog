@@ -11,6 +11,12 @@ services:
       - app
     networks:
       - app-network
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: localhost:24224
+        fluentd-async: "true"
+        tag: myapp.{{.Name}}
 
   # PHP-FPM（アプリケーション）
   app:
@@ -23,6 +29,12 @@ services:
       - db
     networks:
       - app-network
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: localhost:24224
+        fluentd-async: "true"
+        tag: myapp.{{.Name}}
 
   # MySQL（データベース）
   db:
@@ -59,6 +71,17 @@ services:
     networks:
       - app-network
     # メールを受け取るポート（1025番）は、同じネットワークの app コンテナから使うだけなので ports に書かなくてよい
+
+  # Fluentd（app と nginx のログを1か所に集める）
+  fluentd:
+    image: fluent/fluentd:latest
+    ports:
+      - "24224:24224"
+    volumes:
+      - ./fluentd/conf:/fluentd/etc   # 手順2の設定ファイル
+      - ./fluentd/log:/fluentd/log    # 集めたログの保存先
+    networks:
+      - app-network
 
 # 永続化ボリューム（コンテナを削除してもDBのデータを残す）
 volumes:
