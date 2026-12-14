@@ -36,7 +36,7 @@
     </main>
 
     <footer>
-        © 2025 My App
+        © 2026 My App
     </footer>
 </body>
 </html>
