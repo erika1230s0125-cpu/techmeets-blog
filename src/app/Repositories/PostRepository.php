@@ -8,7 +8,7 @@ class PostRepository
 {
     public function getAll()
     {
-        return Post::with('user')
+        return Post::with('user:id,name')
             ->withCount(['comments', 'likes'])
             ->latest()
             ->paginate(10);

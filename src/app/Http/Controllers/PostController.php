@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Repositories\PostRepository;
 use App\Services\PostService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,7 +23,11 @@ class PostController extends Controller
      */
     public function index()
     {
-        $posts = $this->postRepository->getAll();
+        $page = request()->integer('page', 1);
+
+        $posts = Cache::tags(['posts'])->remember("posts_page_{$page}", now()->addMinutes(10), function () {
+            return $this->postRepository->getAll();
+        });
 
         return view('posts.index', compact('posts'));
     }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Post;
+use Illuminate\Support\Facades\Cache;
 
 class LikeService
 {
@@ -20,5 +21,6 @@ class LikeService
             // まだしていない → 作る
             $post->likes()->create(['user_id' => $userId]);
         }
+        Cache::tags(['posts'])->flush();
     }
 }
