@@ -9,6 +9,8 @@ services:
       - .env.production   # DB_HOST には Week 11 の RDS のエンドポイントを設定する
     volumes:
       - storage:/var/www/html/storage
+    depends_on:
+      - redis
     logging:
       driver: "json-file"
       options:
@@ -25,6 +27,17 @@ services:
       - storage:/var/www/html/storage:ro
     depends_on:
       - app
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Redis（キャッシュサーバー。外部には公開しないので ports は書かない）
+  redis:
+    image: redis:7-alpine
+    restart: always
+    command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru
     logging:
       driver: "json-file"
       options:
