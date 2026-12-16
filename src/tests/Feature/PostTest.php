@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PostTest extends TestCase
@@ -50,6 +52,25 @@ class PostTest extends TestCase
             'title' => 'テスト投稿',
             'user_id' => $user->id,
         ]);
+    }
+
+    // 画像付きで投稿すると、WebPに変換して保存される
+    public function test_uploaded_image_is_converted_to_webp(): void
+    {
+        Storage::fake('s3');   // 本物のS3の代わりに、テスト用の保存先を使う
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/posts', [
+            'title' => '画像付き投稿',
+            'category' => 'blog',
+            'content' => '本文です',
+            'image' => UploadedFile::fake()->image('photo.jpg', 100, 100),
+        ])->assertRedirect(route('posts.index'));
+
+        $post = Post::first();
+
+        $this->assertStringEndsWith('.webp', $post->image_path);
+        Storage::disk('s3')->assertExists($post->image_path);
     }
 
     // 自分の投稿を更新できる
