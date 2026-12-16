@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Post;
 use App\Repositories\PostRepository;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -16,7 +17,7 @@ class PostService
 
     public function createPost(array $data)
     {
-        return DB::transaction(function () use ($data) {
+        $post = DB::transaction(function () use ($data) {
 
             $post = $this->postRepository->create($data);
 
@@ -24,17 +25,25 @@ class PostService
 
             return $post;
         });
+
+        Cache::tags(['posts'])->flush();
+
+        return $post;
     }
 
     public function updatePost(Post $post, array $data)
     {
-        return DB::transaction(function () use ($post, $data) {
+        $updated = DB::transaction(function () use ($post, $data) {
             $updated = $this->postRepository->update($post, $data);
 
             Log::info('Post updated', ['post_id' => $updated->id]);
 
             return $updated;
         });
+
+        Cache::tags(['posts'])->flush();
+
+        return $updated;
     }
 
     public function deletePost(Post $post): void
@@ -44,5 +53,7 @@ class PostService
 
             Log::info('Post deleted', ['post_id' => $post->id]);
         });
+
+        Cache::tags(['posts'])->flush();
     }
 }

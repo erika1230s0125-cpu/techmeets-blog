@@ -22,9 +22,12 @@ COPY --from=node-builder /app/public/build /var/www/html/public/build
 # ステージ4: 最終イメージ（PHP）
 FROM php:8.2-fpm-alpine
 
-# ① ヘルスチェック用の fcgi を入れ、PHP拡張 pdo_mysql をビルドする
-RUN apk add --no-cache fcgi \
-    && docker-php-ext-install pdo_mysql
+# ① ヘルスチェック用の fcgi と画像ライブラリを入れ、PHP拡張 pdo_mysql・gd をビルドする
+RUN apk add --no-cache fcgi libpng libjpeg-turbo libwebp \
+    && apk add --no-cache --virtual .build-deps libpng-dev libjpeg-turbo-dev libwebp-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install pdo_mysql gd \
+    && apk del .build-deps
 
 # ② アップロード上限を10MBにする（開発用 docker/php/Dockerfile と同じ1行）
 RUN printf "upload_max_filesize=10M\npost_max_size=10M\n" > /usr/local/etc/php/conf.d/uploads.ini

@@ -4,15 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\Post;
 use App\Repositories\PostRepository;
+use App\Services\ImageService;
 use App\Services\PostService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 
 class PostController extends Controller
 {
     public function __construct(
         private PostService $postService,
+        private ImageService $imageService,
         private PostRepository $postRepository
     ) {
     }
@@ -22,7 +24,11 @@ class PostController extends Controller
      */
     public function index()
     {
-        $posts = $this->postRepository->getAll();
+        $page = request()->integer('page', 1);
+
+        $posts = Cache::tags(['posts'])->remember("posts_page_{$page}", now()->addMinutes(10), function () {
+            return $this->postRepository->getAll();
+        });
 
         return view('posts.index', compact('posts'));
     }
@@ -44,13 +50,13 @@ class PostController extends Controller
             'title' => 'required|max:200',
             'category' => 'required|max:50',
             'content' => 'required',
-            'image' => 'nullable|image|max:2048',
+            'image' => 'nullable|image|max:2048|dimensions:max_width=4000,max_height=4000',
         ]);
 
         $validated['user_id'] = auth()->id();
 
         if ($request->hasFile('image')) {
-            $path = Storage::disk('s3')->put('images', $request->file('image'));
+            $path = $this->imageService->storeAsWebp($request->file('image'));
             $validated['image_path'] = $path;
         }
 

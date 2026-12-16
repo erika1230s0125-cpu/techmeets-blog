@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Comment;
 use App\Models\Post;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class CommentController extends Controller
 {
@@ -18,6 +19,8 @@ class CommentController extends Controller
         $validated['post_id'] = $post->id;
 
         Comment::create($validated);
+
+        Cache::tags(['posts'])->flush();
 
         return redirect()->route('posts.show', $post)
             ->with('success', 'コメントが投稿されました。');
@@ -34,6 +37,8 @@ class CommentController extends Controller
         $post = $comment->post;
 
         $comment->delete();
+
+        Cache::tags(['posts'])->flush();
 
         return redirect()->route('posts.show', $post)
             ->with('success', 'コメントを削除しました');

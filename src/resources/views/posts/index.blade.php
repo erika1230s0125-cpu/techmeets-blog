@@ -18,6 +18,9 @@
             </h2>
             <p>カテゴリー：{{ $post->category }}</p>
             <p>{{ Str::limit($post->content, 100) }}</p>
+            <p>著者：{{ $post->user->name }}</p>
+            <p>コメント：{{ $post->comments_count }}件</p>
+            <p>いいね：{{ $post->likes_count }}件</p>
             <small>{{ $post->created_at->format('Y年m月d日') }}</small>
         </article>
     @empty

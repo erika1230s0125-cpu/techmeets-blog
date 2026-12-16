@@ -83,6 +83,12 @@ services:
     networks:
       - app-network
 
+  # Redis（キャッシュサーバー）
+  redis:
+    image: redis:7-alpine
+    networks:
+      - app-network   # app と同じネットワークに入れる（REDIS_HOST=redis で接続できるようにする）
+
 # 永続化ボリューム（コンテナを削除してもDBのデータを残す）
 volumes:
   db-data:
